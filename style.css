@@ -25,19 +25,38 @@ body { font-family: Galmuri11, 'Apple SD Gothic Neo', sans-serif; color: #fff; }
 .row { display: flex; gap: 12px; }
 .row > .btn { flex: 1; }
 
-/* 제목 화면 */
-#title { position: absolute; inset: 0; background: radial-gradient(ellipse at 50% 30%, #1b2d8a 0%, #0a1240 55%, #05081c 100%); text-align: center; }
-#title .hanja { margin-top: 150px; font: 700 120px 'Apple SD Gothic Neo', serif; color: #ffd54a; letter-spacing: 12px; text-shadow: 6px 6px 0 #6b0f0f, 10px 10px 0 #000; }
-#title .name { margin-top: 10px; font: 700 54px Galmuri11, sans-serif; letter-spacing: 14px; text-shadow: 4px 4px 0 #000; }
-#title .sub { margin-top: 18px; font-size: 26px; color: #9fb4ff; }
-#title .lords { display: flex; gap: 16px; justify-content: center; margin: 70px 40px 0; }
-.lord { width: 190px; padding: 18px 8px; background: #10207a; border: 4px solid #fff; box-shadow: 0 6px 0 #000; font-size: 24px; }
-.lord b { display: block; font-size: 64px; font-family: 'Apple SD Gothic Neo', serif; color: #ffd54a; }
-.lord.lock { opacity: .45; }
-.lord.sel { border-color: #ffd54a; background: #1d6b45; }
-#title .scen { margin: 34px 60px 0; font-size: 26px; color: #ffe9a8; }
-#title .go { width: 480px; margin: 36px auto 0; }
-#title .ver { position: absolute; bottom: 24px; width: 100%; font-size: 18px; color: #556; }
+/* 제목 화면: 고른 군주의 초상이 화면 위를 채운다 */
+#title { position: absolute; inset: 0; background: #05081c; overflow: hidden; text-align: center; }
+#title .hero { position: absolute; left: 0; top: 120px; width: 720px; height: 840px; overflow: hidden; }
+#title .hero img { width: 100%; height: 100%; object-fit: cover; object-position: 50% 8%; transition: opacity .18s; animation: kb 20s ease-in-out infinite alternate; }
+@keyframes kb { from { transform: scale(1.02); } to { transform: scale(1.1) translateY(-12px); } }
+#title .shade { position: absolute; inset: 0; background: linear-gradient(to bottom, #05081c 0, #05081c 9%, rgba(5,8,28,.55) 17%, rgba(5,8,28,0) 30%, rgba(5,8,28,0) 46%, rgba(5,8,28,.8) 58%, #05081c 68%); }
+#title .logo { position: absolute; left: 0; right: 0; top: 34px; }
+#title .hanja { font: 700 104px 'Apple SD Gothic Neo', serif; color: #ffd54a; letter-spacing: 10px; text-shadow: 5px 5px 0 #6b0f0f, 9px 9px 0 #000; }
+#title .name { margin-top: 2px; font: 700 46px Galmuri11, sans-serif; letter-spacing: 14px; text-shadow: 3px 3px 0 #000, 0 0 12px #000; }
+#title .sub { margin-top: 6px; font-size: 22px; color: #cfd8ff; text-shadow: 2px 2px 0 #000; }
+#title .who { position: absolute; left: 30px; right: 30px; top: 640px; }
+#title .plate { font-size: 30px; text-shadow: 3px 3px 0 #000; }
+#title .plate b { font-size: 44px; color: #fff; }
+#title .plate i { font-style: normal; color: #ffe9a8; }
+#title .plate .hz { font-family: serif; color: #ffd54a; }
+#title .land { display: inline-block; width: 46px; height: 46px; line-height: 46px; margin-right: 10px; font: 700 30px serif; color: #fff; border: 3px solid #fff; vertical-align: 4px; }
+#title .line { margin-top: 10px; font-size: 22px; color: #fff3c4; text-shadow: 2px 2px 0 #000; line-height: 1.45; }
+#title .desc { margin-top: 6px; font-size: 20px; color: #9fb4ff; }
+#title .lords { position: absolute; left: 30px; right: 30px; top: 832px; display: flex; gap: 18px; }
+#title .lord { flex: 1; position: relative; background: #0a1240; border: 4px solid #555c80; box-shadow: 0 6px 0 #000; cursor: pointer; }
+#title .lord .pic { height: 172px; overflow: hidden; }
+#title .lord .pic img { width: 100%; height: 100%; object-fit: cover; object-position: 50% 18%; }
+#title .lord .nm { padding: 8px 0 10px; font: 700 26px Galmuri11, sans-serif; background: var(--c); }
+#title .lord .nm .land { width: auto; height: auto; line-height: 1; border: 0; margin-right: 6px; font-size: 24px; vertical-align: 0; }
+#title .lord.lock .pic img { filter: grayscale(.85) brightness(.55); }
+#title .lord.lock .nm { background: #3a3f55; color: #aab; }
+#title .lord .lk { position: absolute; left: 0; right: 0; top: 70px; font-size: 22px; text-shadow: 2px 2px 0 #000; }
+#title .lord.sel { border-color: #ffd54a; transform: translateY(-6px); box-shadow: 0 0 0 3px #000, 0 10px 0 #000, 0 0 24px rgba(255,213,74,.5); }
+#title .scen { position: absolute; left: 0; right: 0; top: 1104px; font-size: 24px; color: #ffe9a8; }
+#title .go { position: absolute; left: 90px; right: 90px; top: 1140px; }
+#title .go .btn { font-size: 30px; }
+#title .ver { position: absolute; bottom: 16px; width: 100%; font-size: 16px; color: #445; }
 
 /* 지도 화면 상단·하단 */
 #maptop { position: absolute; left: 0; right: 0; top: 0; height: 96px; display: flex; align-items: center; justify-content: space-between; padding: 0 22px; background: #0a1240; border-bottom: 4px solid #fff; font-size: 26px; }

@@ -143,23 +143,42 @@ function showAd(cb) {
 let scene = 'title';
 function clearUI() { ui.innerHTML = ''; modals = 0; }
 
+const LORDS = [
+  { k: 'liubei',  name: '유비', zi: '현덕', hz: '劉備', land: '蜀', col: '#2e7d32', open: true,
+    line: '"악이 작다 하여 행하지 말고, 선이 작다 하여 아니 하지 마라."', desc: '인덕의 군주 · 사람을 모으는 매력' },
+  { k: 'caocao',  name: '조조', zi: '맹덕', hz: '曹操', land: '魏', col: '#1f4fa8',
+    line: '"내가 천하를 저버릴지언정, 천하가 나를 저버리게 두지 않겠다."', desc: '난세의 간웅 · 인재와 계략' },
+  { k: 'sunquan', name: '손권', zi: '중모', hz: '孫權', land: '吳', col: '#b3261e',
+    line: '"강동의 호랑이는 결코 무릎 꿇지 않는다."', desc: '강동의 젊은 패자 · 수군과 화공' },
+];
 function goTitle() {
   scene = 'title'; window.IN_BATTLE = false; clearUI();
   const d = el(`
-    <div class="hanja">天下守城</div>
-    <div class="name">천하수성</div>
-    <div class="sub">삼국지 합치기 디펜스</div>
-    <div class="lords">
-      <div class="lord sel"><b>劉</b>유비<br><small>의병의 군주</small></div>
-      <div class="lord lock"><b>曹</b>조조<br><small>🔒 준비 중</small></div>
-      <div class="lord lock"><b>孫</b>손견<br><small>🔒 준비 중</small></div>
-    </div>
+    <div class="hero"><img id="heroImg" src="art/lord_liubei.webp" alt=""></div>
+    <div class="shade"></div>
+    <div class="logo"><div class="hanja">天下守城</div><div class="name">천하수성</div><div class="sub">삼국지 합치기 디펜스</div></div>
+    <div class="who" id="who"></div>
+    <div class="lords">${LORDS.map((l, i) => `<div class="lord ${l.open ? '' : 'lock'}" data-i="${i}" style="--c:${l.col}">
+      <div class="pic"><img src="art/lord_${l.k}.webp" alt=""></div>
+      <div class="nm"><span class="land">${l.land}</span>${l.name}</div>${l.open ? '' : '<div class="lk">🔒 준비 중</div>'}</div>`).join('')}</div>
     <div class="scen">시나리오 1 · 184년 「황건적의 난」</div>
-    <div class="go"><button class="btn gold" id="go">${save.started ? '이어서 하기' : '시작하기'}</button></div>
-    <div class="ver">시제품 v0.1 · ${window.APP_VER || ''}</div>`, '');
+    <div class="go"><button class="btn gold" id="go"></button></div>
+    <div class="ver">시제품 v0.2 · ${window.APP_VER || ''}</div>`, '');
   d.id = 'title'; ui.appendChild(d);
-  on(d, '#go', () => { save.started = 1; persist(); goMap(); });
-  on(d, '.lord.lock', () => toast('다음 단계에서 열려요'));
+  const img = d.querySelector('#heroImg');
+  let cur = 0;
+  const sel = i => {
+    cur = i; const l = LORDS[i];
+    d.querySelectorAll('.lord').forEach((c, j) => c.classList.toggle('sel', j === i));
+    if (!img.src.endsWith(`lord_${l.k}.webp`)) { img.style.opacity = 0; setTimeout(() => { img.src = `art/lord_${l.k}.webp`; img.style.opacity = 1; }, 180); }
+    d.querySelector('#who').innerHTML = `<div class="plate"><span class="land" style="background:${l.col}">${l.land}</span><b>${l.name}</b> <i>${l.zi}</i> <span class="hz">${l.hz}</span></div><div class="line">${l.line}</div><div class="desc">${l.desc}</div>`;
+    const b = d.querySelector('#go');
+    b.className = 'btn ' + (l.open ? 'gold' : 'off');
+    b.textContent = l.open ? (save.started ? '이어서 하기' : '유비로 시작하기') : `${l.name} — 다음 시나리오에서 열려요`;
+  };
+  sel(0);
+  on(d, '.lord', (e, c) => sel(+c.dataset.i));
+  on(d, '#go', () => { if (!LORDS[cur].open) { SFX.no(); return; } save.started = 1; persist(); goMap(); });
 }
 
 // ───────────────────────── 지도 ─────────────────────────
