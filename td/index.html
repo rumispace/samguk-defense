@@ -51,15 +51,16 @@ function audio() {
   if (!AC) {
     try { AC = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) { return; }
     master = AC.createGain(); master.gain.value = muted ? 0 : 1; master.connect(AC.destination);
-    bgmBus = AC.createGain(); bgmBus.gain.value = 0.18; bgmBus.connect(master);
+    bgmBus = AC.createGain(); bgmBus.gain.value = 0.3; bgmBus.connect(master);
     sfxBus = AC.createGain(); sfxBus.gain.value = 0.5; sfxBus.connect(master);
     const n = AC.sampleRate | 0; NB = AC.createBuffer(1, n, AC.sampleRate); const ch = NB.getChannelData(0); for (let i = 0; i < n; i++) ch[i] = Math.random() * 2 - 1;
-    setInterval(bgmTick, 50);
+    BAND = buildBand(AC, bgmBus);
+    setInterval(bgmTick, 25);
   }
   if (AC.state === 'suspended') AC.resume();
 }
 function setMute(m) { muted = m; try { localStorage.setItem('td.mute', m ? '1' : '0'); } catch (e) {} if (master) master.gain.setTargetAtTime(m ? 0 : 1, AC.currentTime, 0.03); }
-// 가야금 느낌: 튕기는 순간 살짝 높았다가 내려앉고, 밝은 소리가 빨리 어두워지며 사그라든다
+// 효과음용 튕기는 소리: 살짝 높았다가 내려앉고, 밝은 소리가 빨리 어두워지며 사그라든다
 function pluck(f, t, dur = 0.9, vol = 0.5, bus = bgmBus) {
   if (!AC) return;
   const o = AC.createOscillator(), o2 = AC.createOscillator(), g = AC.createGain(), g2 = AC.createGain(), lp = AC.createBiquadFilter();
@@ -88,27 +89,172 @@ function beep(f, t, dur, vol, type = 'sine', f1 = 0) {
   const o = AC.createOscillator(), g = AC.createGain(); o.type = type; o.frequency.setValueAtTime(f, t); if (f1) o.frequency.exponentialRampToValueAtTime(f1, t + dur);
   g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.0001, t + dur); o.connect(g).connect(sfxBus); o.start(t); o.stop(t + dur + 0.02);
 }
-// 궁상각치우 — D 를 궁으로 둔 5음계 (두 옥타브)
-const PENTA = [293.66, 329.63, 369.99, 440, 493.88, 587.33, 659.25, 739.99, 880, 987.77];
-const PHRASES = [
-  { m: [5, -1, 4, 5, 7, -1, 5, 4, 2, -1, 4, 2, 0, -1, -1, -1], b: 146.83 },
-  { m: [2, 4, 5, 7, 8, -1, 7, 5, 4, 5, 4, 2, 4, -1, -1, -1], b: 110 },
-  { m: [7, -1, 8, 7, 5, -1, 4, 5, 2, -1, 0, 2, 4, -1, 2, -1], b: 123.47 },
-  { m: [0, 2, 4, 2, 5, -1, 4, 2, 1, -1, 2, 4, 0, -1, -1, -1], b: 146.83 },
-];
-let bgmStep = 0, bgmT = 0;
-function bgmTick() {
-  if (!AC || AC.state !== 'running') return;
-  if (bgmT < AC.currentTime) bgmT = AC.currentTime + 0.05;
-  const bossOn = G && G.enemies.some(e => e.boss), step = bossOn ? 0.24 : 0.3;
-  while (bgmT < AC.currentTime + 0.25) {
-    const ph = PHRASES[(bgmStep >> 4) % PHRASES.length], i = bgmStep % 16, n = ph.m[i];
-    const quiet = G && (G.paused || G.state === 'over') ? 0.4 : 1;
-    if (n >= 0) pluck(PENTA[n], bgmT, 0.9, 0.45 * quiet);
-    if (i === 0 || i === 8) pluck(ph.b, bgmT, 1.6, 0.5 * quiet);
-    if (i === 0 || i === 6 || i === 8 || (bossOn && i % 4 === 2)) drum(bgmT, (bossOn ? 0.6 : 0.35) * quiet);
-    bgmT += step; bgmStep++;
+// 효과음용 5음계 — 배경음악과 같은 가단조 5음계(A C D E G)
+const PENTA = [220, 261.63, 293.66, 329.63, 392, 440, 523.25, 587.33, 659.25, 783.99];
+
+// ───────── 배경음악: 5겹 밴드 (140BPM · 가단조 5음계 · 일렉 기타) ─────────
+// 악기마다 볼륨 채널(lay)과 스케줄 함수(s*)가 따로 있다. 마디 첫 칸에서만 악기가 들어오고 빠진다.
+const BPM = 140, STEP = 60 / BPM / 4;                 // 16분음표 한 칸 ≈ 0.107초
+const LAYERS = ['kick', 'snare', 'hat', 'bass', 'lead'];
+// 우조(羽調) = 단조 5음계 A C D E G
+const NT = { G3: 196, A3: 220, C4: 261.63, D4: 293.66, E4: 329.63, G4: 392, A4: 440, C5: 523.25, D5: 587.33, E5: 659.25, G5: 783.99, A5: 880 };
+const ROOTS = [55, 43.65, 49, 41.2];                  // 마디별 베이스 근음 A · F · G · E
+// 리드 기타: [칸, 음, 길이(칸), 밀어 올리기 출발음] — 4마디(64칸) 두 악절을 번갈아
+const LEAD = [
+  [[0, 'A4', 4, 'G4'], [4, 'C5', 2], [6, 'D5', 2], [8, 'E5', 6], [14, 'D5', 2],
+   [16, 'C5', 3], [19, 'A4', 1], [20, 'C5', 2], [22, 'D5', 2], [24, 'C5', 4], [28, 'A4', 4],
+   [32, 'G4', 2], [34, 'A4', 2], [36, 'C5', 2], [38, 'D5', 2], [40, 'E5', 2], [42, 'G5', 2], [44, 'E5', 4, 'D5'],
+   [48, 'D5', 2], [50, 'E5', 2], [52, 'D5', 2], [54, 'C5', 2], [56, 'A4', 8, 'G4']],
+  [[0, 'E5', 2], [2, 'G5', 2], [4, 'A5', 6, 'G5'], [10, 'G5', 2], [12, 'E5', 4],
+   [16, 'D5', 2], [18, 'E5', 2], [20, 'D5', 2], [22, 'C5', 2], [24, 'D5', 8, 'C5'],
+   [32, 'C5', 2], [34, 'D5', 2], [36, 'E5', 4], [40, 'G5', 2], [42, 'E5', 2], [44, 'D5', 4],
+   [48, 'E5', 3], [51, 'D5', 1], [52, 'C5', 2], [54, 'A4', 2], [56, 'A4', 8, 'G4']],
+].map(ph => { const m = {}; ph.forEach(n => m[n[0]] = n); return m; });
+
+function distCurve(k) { const n = 2048, c = new Float32Array(n); for (let i = 0; i < n; i++) { const x = i * 2 / n - 1; c[i] = (1 + k) * x / (1 + k * Math.abs(x)); } return c; }
+function makeVerb(ctx, sec = 2.2) {
+  const n = ctx.sampleRate * sec | 0, b = ctx.createBuffer(2, n, ctx.sampleRate);
+  for (let c = 0; c < 2; c++) { const d = b.getChannelData(c); for (let i = 0; i < n; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / n, 3); }
+  const cv = ctx.createConvolver(); cv.buffer = b; return cv;
+}
+function buildBand(ctx, out) {
+  const B = { ctx, lay: {}, on: {} };
+  const n = ctx.sampleRate | 0; B.nb = ctx.createBuffer(1, n, ctx.sampleRate); const ch = B.nb.getChannelData(0); for (let i = 0; i < n; i++) ch[i] = Math.random() * 2 - 1;
+  const comp = ctx.createDynamicsCompressor(); comp.threshold.value = -16; comp.ratio.value = 4; comp.attack.value = 0.004; comp.release.value = 0.15; comp.connect(out);
+  const verb = makeVerb(ctx), wet = ctx.createGain(); wet.gain.value = 0.4; verb.connect(wet).connect(comp);
+  const vol = { kick: 1.4, snare: 0.7, hat: 0.35, bass: 0.3, lead: 0.24 }, send = { snare: 0.35, hat: 0.1, bass: 0.04, lead: 0.5 };
+  for (const k of LAYERS) {
+    const g = ctx.createGain(); g.gain.value = vol[k]; g.connect(comp);
+    if (send[k]) { const sg = ctx.createGain(); sg.gain.value = send[k]; g.connect(sg).connect(verb); }
+    B.lay[k] = g;
   }
+  // 베이스 앰프: 살짝 찌그러뜨리고 고음을 깎는다
+  B.bassIn = ctx.createGain();
+  const bs = ctx.createWaveShaper(); bs.curve = distCurve(3);
+  const blp = ctx.createBiquadFilter(); blp.type = 'lowpass'; blp.frequency.value = 850;
+  B.bassIn.connect(bs).connect(blp).connect(B.lay.bass);
+  // 기타 앰프: 저음 정리 → 강한 왜곡 → 중음 부스트 → 스피커 통(캐비닛) 필터 → 점8분 딜레이
+  B.leadIn = ctx.createGain(); B.leadIn.gain.value = 2.5;
+  const hp = ctx.createBiquadFilter(); hp.type = 'highpass'; hp.frequency.value = 180;
+  const ls = ctx.createWaveShaper(); ls.curve = distCurve(60); ls.oversample = '4x';
+  const mid = ctx.createBiquadFilter(); mid.type = 'peaking'; mid.frequency.value = 1400; mid.Q.value = 1; mid.gain.value = 5;
+  const cab = ctx.createBiquadFilter(); cab.type = 'lowpass'; cab.frequency.value = 3800; cab.Q.value = 0.9;
+  const cab2 = ctx.createBiquadFilter(); cab2.type = 'lowpass'; cab2.frequency.value = 5500;
+  B.leadIn.connect(hp).connect(ls).connect(mid).connect(cab).connect(cab2).connect(B.lay.lead);
+  const dl = ctx.createDelay(1); dl.delayTime.value = STEP * 3; const fb = ctx.createGain(); fb.gain.value = 0.28; const dw = ctx.createGain(); dw.gain.value = 0.25;
+  cab2.connect(dl); dl.connect(fb).connect(dl); dl.connect(dw).connect(B.lay.lead);
+  return B;
+}
+// ── 악기 소리 ──
+function bNoise(B, t, dur, vol, type, f, bus, q = 0.8) {
+  const c = B.ctx, sN = c.createBufferSource(), fl = c.createBiquadFilter(), g = c.createGain(); sN.buffer = B.nb;
+  fl.type = type; fl.frequency.value = f; fl.Q.value = q;
+  g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+  sN.connect(fl).connect(g).connect(bus); sN.start(t, Math.random() * 0.8); sN.stop(t + dur + 0.02);
+}
+function vKick(B, t, v = 1) {
+  const c = B.ctx, o = c.createOscillator(), g = c.createGain();
+  o.frequency.setValueAtTime(150, t); o.frequency.exponentialRampToValueAtTime(42, t + 0.13);
+  g.gain.setValueAtTime(v, t); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.38);
+  o.connect(g).connect(B.lay.kick); o.start(t); o.stop(t + 0.4);
+  bNoise(B, t, 0.015, 0.3 * v, 'highpass', 3000, B.lay.kick);
+}
+function vSnare(B, t, v = 1) {
+  const c = B.ctx, o = c.createOscillator(), g = c.createGain(); o.type = 'triangle';
+  o.frequency.setValueAtTime(220, t); o.frequency.exponentialRampToValueAtTime(160, t + 0.08);
+  g.gain.setValueAtTime(0.6 * v, t); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.12);
+  o.connect(g).connect(B.lay.snare); o.start(t); o.stop(t + 0.14);
+  bNoise(B, t, 0.2, 0.9 * v, 'highpass', 1600, B.lay.snare);
+  bNoise(B, t, 0.08, 0.5 * v, 'bandpass', 3500, B.lay.snare, 1.5);
+}
+function vHat(B, t, v = 1, open = false) {
+  bNoise(B, t, open ? 0.28 : 0.045, 0.7 * v, 'highpass', 7500, B.lay.hat);
+  bNoise(B, t, open ? 0.2 : 0.03, 0.4 * v, 'bandpass', 10000, B.lay.hat, 2);
+}
+function vBass(B, f, t, dur) {
+  const c = B.ctx, g = c.createGain(), o = c.createOscillator(), o2 = c.createOscillator(), g2 = c.createGain();
+  o.type = 'sawtooth'; o.frequency.value = f; o2.type = 'square'; o2.frequency.value = f; g2.gain.value = 0.5;
+  g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.8, t + 0.005); g.gain.exponentialRampToValueAtTime(0.45, t + dur * 0.7); g.gain.linearRampToValueAtTime(0, t + dur);
+  o.connect(g); o2.connect(g2).connect(g); g.connect(B.bassIn);
+  o.start(t); o2.start(t); o.stop(t + dur + 0.02); o2.stop(t + dur + 0.02);
+}
+function vLead(B, f, t, dur, from) {
+  const c = B.ctx, g = c.createGain(), oscs = [];
+  for (const [type, det, amp] of [['sawtooth', -7, 0.5], ['sawtooth', 7, 0.5], ['square', -1200, 0.25]]) {
+    const o = c.createOscillator(), a = c.createGain(); o.type = type; o.detune.value = det; a.gain.value = amp;
+    if (from) { o.frequency.setValueAtTime(from, t); o.frequency.setValueAtTime(from, t + 0.03); o.frequency.exponentialRampToValueAtTime(f, t + Math.min(0.14, dur * 0.4)); }
+    else o.frequency.setValueAtTime(f, t);
+    o.connect(a).connect(g); oscs.push(o);
+  }
+  if (dur > 0.35) {    // 긴 음은 비브라토
+    const l = c.createOscillator(), ld = c.createGain(); l.frequency.value = 5.8;
+    ld.gain.setValueAtTime(0, t); ld.gain.setValueAtTime(0, t + dur * 0.3); ld.gain.linearRampToValueAtTime(f * 0.02, t + dur * 0.8);
+    l.connect(ld); oscs.forEach(o => ld.connect(o.frequency)); oscs.push(l);
+  }
+  g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(0.9, t + 0.004); g.gain.linearRampToValueAtTime(0.7, t + 0.1);
+  g.gain.setValueAtTime(0.7, t + Math.max(0.1, dur - 0.04)); g.gain.linearRampToValueAtTime(0, t + dur);
+  g.connect(B.leadIn); oscs.forEach(o => { o.start(t); o.stop(t + dur + 0.03); });
+}
+// ── 악기별 스케줄 (s = 16분음표 칸 번호, on = 지금 켜진 악기) ──
+function sKick(B, s, t, on) {
+  const i = s % 16, p = on.boss ? [0, 3, 4, 8, 11, 12] : on.bass ? [0, 3, 8, 10] : [0, 8];
+  if (p.includes(i)) vKick(B, t, i % 8 === 0 ? 1 : 0.8);
+}
+function sSnare(B, s, t, on) {
+  const i = s % 16, bar = (s >> 4) % 4;
+  if (on.boss && bar === 3 && i >= 12) vSnare(B, t, 0.5 + 0.15 * (i - 12));      // 마디 끝 필인
+  else if (i === 4 || i === 12) vSnare(B, t, 1);
+  else if (on.boss && i === 10) vSnare(B, t, 0.25);                               // 고스트 노트
+}
+function sHat(B, s, t, on) {
+  const i = s % 16;
+  if (on.bass && i === 14) vHat(B, t, 0.6, true);
+  else if (i % 2 === 0) vHat(B, t, i % 4 === 0 ? 1 : 0.6);
+  else if (on.boss) vHat(B, t, 0.35);
+}
+function sBass(B, s, t, on) {
+  const i = s % 16, r = ROOTS[(s >> 4) % 4];
+  if (i % 2 === 0) vBass(B, i === 6 || i === 14 ? r * 2 : r, t, STEP * 1.8);
+  else if (on.boss && (i === 11 || i === 15)) vBass(B, r, t, STEP * 0.9);         // 보스 땐 질주
+}
+function sLead(B, s, t, on) {
+  const n = LEAD[(s >> 6) % 2][s % 64];
+  if (n) vLead(B, NT[n[1]], t, n[2] * STEP * 0.95, n[3] ? NT[n[3]] : 0);
+}
+// 웨이브가 진행될수록 악기가 하나씩 들어온다. 보스 웨이브는 풀 밴드
+function bandWant() {
+  if (!G) return { kick: 1 };
+  if (G.state === 'title') return { kick: 1, hat: 1, bass: 1, lead: 1 };
+  const boss = G.enemies.some(e => e.boss) || (G.state === 'wave' && G.wave % 10 === 0);
+  if (boss) return { kick: 1, snare: 1, hat: 1, bass: 1, lead: 1, boss: 1 };
+  const w = Math.max(1, G.wave);
+  return { kick: 1, hat: w >= 3 ? 1 : 0, snare: w >= 5 ? 1 : 0, bass: w >= 7 ? 1 : 0 };
+}
+function bandStep(B, s, t, want) {
+  if (s % 16 === 0) B.on = want || bandWant();
+  const on = B.on;
+  if (on.kick) sKick(B, s, t, on);
+  if (on.snare) sSnare(B, s, t, on);
+  if (on.hat) sHat(B, s, t, on);
+  if (on.bass) sBass(B, s, t, on);
+  if (on.lead) sLead(B, s, t, on);
+}
+let BAND = null, bStep = 0, bT = 0;
+function bgmTick() {
+  if (!AC || AC.state !== 'running' || !BAND) return;
+  if (bT < AC.currentTime) bT = AC.currentTime + 0.05;
+  while (bT < AC.currentTime + 0.2) { bandStep(BAND, bStep, bT); bT += STEP; bStep++; }
+  const q = G && (G.paused || G.state === 'over') ? 0.35 : 1;
+  bgmBus.gain.setTargetAtTime(0.3 * q, AC.currentTime, 0.2);
+}
+// 시험용: 소리를 실제로 내지 않고 렌더링해 크기만 잰다
+async function bandTest(sec, want) {
+  const ctx = new OfflineAudioContext(2, 44100 * sec, 44100), out = ctx.createGain(); out.gain.value = 0.3; out.connect(ctx.destination);
+  const B = buildBand(ctx, out); let t = 0.05, st = 0;
+  while (t < sec - 0.6) { bandStep(B, st, t, want); t += STEP; st++; }
+  const d = (await ctx.startRendering()).getChannelData(0); let pk = 0, sum = 0, nan = 0;
+  for (let i = 0; i < d.length; i++) { const x = d[i]; if (x !== x) nan++; const a = Math.abs(x); if (a > pk) pk = a; sum += x * x; }
+  return { peak: +pk.toFixed(3), rms: +Math.sqrt(sum / d.length).toFixed(4), nan };
 }
 const SFX = (k) => {
   if (!AC || muted) return;
@@ -127,7 +273,7 @@ const SFX = (k) => {
     case 'sell': beep(1046.5, now, 0.1, 0.15, 'triangle'); beep(783.99, now + 0.08, 0.15, 0.12, 'triangle'); break;
     case 'no': beep(180, now, 0.15, 0.15, 'square', 140); break;
     case 'wave': [0, 2, 4, 5].forEach((n, i) => pluck(PENTA[n] * 2, now + i * 0.09, 0.6, 0.45, sfxBus)); drum(now, 0.7, 90, sfxBus); drum(now + 0.36, 0.7, 90, sfxBus); break;
-    case 'boss': [0, 0.25, 0.5, 0.62, 0.75].forEach(d => drum(now + d, 0.9, 70, sfxBus)); pluck(146.83, now, 2, 0.6, sfxBus); break;
+    case 'boss': [0, 0.25, 0.5, 0.62, 0.75].forEach(d => drum(now + d, 0.9, 70, sfxBus)); pluck(110, now, 2, 0.6, sfxBus); break;
     case 'clear': [5, 7, 9].forEach((n, i) => pluck(PENTA[n], now + i * 0.1, 0.5, 0.4, sfxBus)); break;
     case 'over': [9, 7, 5, 4, 2, 0].forEach((n, i) => pluck(PENTA[n], now + i * 0.18, 0.8, 0.4, sfxBus)); break;
     case 'tap': pluck(PENTA[7], now, 0.15, 0.25, sfxBus); break;
@@ -624,7 +770,10 @@ cvs.addEventListener('pointerup', e => {
   if (grid[r][c] === EMPTY && !(G.menu && G.menu.c === c && G.menu.r === r)) { G.menu = { c, r, t0: G.t }; SFX('tap'); } else G.menu = null;
 });
 
-document.addEventListener('visibilitychange', () => { if (document.hidden && G && G.state !== 'title' && G.state !== 'over') G.paused = true; });
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden && G && G.state !== 'title' && G.state !== 'over') G.paused = true;
+  if (AC) document.hidden ? AC.suspend() : AC.resume();
+});
 // ───────── 돌리기 ─────────
 let last = performance.now();
 function frame(now) {
@@ -639,7 +788,7 @@ function frame(now) {
   requestAnimationFrame(frame);
 }
 newGame('title');
-window.TD = { get G() { return G; }, update, place, spawn, newGame, grid, GENS, startWave, upgrade, sell, towerAt, sound: () => ({ ac: AC ? AC.state : 'none', muted }) };
+window.TD = { get G() { return G; }, update, place, spawn, newGame, grid, GENS, startWave, upgrade, sell, towerAt, sound: () => ({ ac: AC ? AC.state : 'none', muted, on: BAND && BAND.on, step: bStep }), bandTest, bandWant };
 requestAnimationFrame(frame);
 })();
 </script>
