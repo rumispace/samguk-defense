@@ -35,6 +35,35 @@ const GEN = {
   요화:   { hz: '廖', mu: 74, ji: 62,  tong: 70, mae: 60, recruit: true, skill: '등용 효과: 성벽 +15% · 시작 군량 +30' },
 };
 
+// 장수·적장 초상 (art/gen_*.webp). HAVE 에 있는 것만 불러오고, 없으면 한자 칸으로 대신한다.
+// x·y = 얼굴 가운데(그림 비율), s = 얼굴 칸 폭이 그림 폭에서 차지하는 비율
+const HAVE = ['guanyu', 'zhangfei'];
+const PORTRAIT = {
+  관우: { f: 'guanyu', x: 0.53, y: 0.27, s: 0.5 }, 장비: { f: 'zhangfei', x: 0.52, y: 0.38, s: 0.5 },
+  황충: { f: 'huangzhong' }, 제갈량: { f: 'zhugeliang' }, 주창: { f: 'zhouchang' }, 요화: { f: 'liaohua' },
+  장각: { f: 'zhangjiao' }, 장량: { f: 'zhangliang' }, 정원지: { f: 'chengyuanzhi' }, 파재: { f: 'bocai' },
+};
+for (const p of Object.values(PORTRAIT)) {
+  Object.assign(p, { x: p.x ?? 0.5, y: p.y ?? 0.3, s: p.s ?? 0.5 });
+  if (HAVE.includes(p.f)) { p.img = new Image(); p.img.src = `art/gen_${p.f}.webp`; }
+}
+const hasFace = n => { const p = PORTRAIT[n]; return !!(p && p.img && p.img.complete && p.img.naturalWidth); };
+function drawFace(n, dx, dy, dw, dh) {
+  const p = PORTRAIT[n], im = p.img, iw = im.naturalWidth, ih = im.naturalHeight;
+  let sw = p.s * iw, sh = sw * dh / dw; if (sh > ih) { sh = ih; sw = sh * dw / dh; }
+  const sx = clamp(p.x * iw - sw / 2, 0, iw - sw), sy = clamp(p.y * ih - sh / 2, 0, ih - sh);
+  ctx.drawImage(im, sx, sy, sw, sh, dx, dy, dw, dh);
+}
+// 글상자용: 얼굴 칸 div (초상이 없으면 색 칸 + 한자)
+function faceBox(n, W, H, col, hz, extra = '') {
+  const p = PORTRAIT[n];
+  if (p && HAVE.includes(p.f)) {
+    const bw = W / p.s, bh = bw * 4 / 3, px = -(p.x * bw - W / 2), py = clamp(-(p.y * bh - H / 2), H - bh, 0);
+    return `<div class="ic face" style="width:${W}px;height:${H}px;background:#000 url(art/gen_${p.f}.webp) ${px}px ${py}px / ${bw}px ${bh}px no-repeat;${extra}"></div>`;
+  }
+  return `<div class="ic face" style="width:${W}px;height:${H}px;background:${col};font-size:${Math.round(H * 0.5)}px;${extra}">${hz}</div>`;
+}
+
 const STAGES = [
   { name: '탁군', hz: '涿郡', x: 385, y: 245, boss: '정원지', bmu: 68, bline: '이 정원지가 상대해 주마!',
     story: ['때는 중평 원년(184년).', '장각이 일으킨 황건적이 천하를 어지럽히니, 머리에 누런 두건을 두른 무리가 들끓는다.', '탁군의 유비는 의병을 모아 고을을 지키기로 한다.'] },
@@ -257,7 +286,7 @@ function openBook() {
     const known = g.recruit ? save.recruited[n] : save.seen[n];
     const col = g.cls ? CLS[g.cls].color : '#8a6d1f';
     if (!known) return `<div class="item"><div class="ic" style="background:#333">?</div><div class="tx"><b>???</b><br><span style="color:#9fb4ff">${g.recruit ? '어느 성의 전투 뒤에 등용할 수 있다' : CLS_LABEL[g.cls] + ' 계열을 4단계까지 합치면…'}</span></div></div>`;
-    return `<div class="item"><div class="ic" style="background:${col}">${g.hz}</div><div class="tx"><b>${n}</b> ${g.recruit ? '(등용)' : '· ' + CLS_LABEL[g.cls] + ' 장수'}${statsHtml(g)}<span style="font-size:20px;color:#ffe9a8">${g.skill}</span></div></div>`;
+    return `<div class="item">${faceBox(n, 84, 84, col, g.hz)}<div class="tx"><b>${n}</b> ${g.recruit ? '(등용)' : '· ' + CLS_LABEL[g.cls] + ' 장수'}${statsHtml(g)}<span style="font-size:20px;color:#ffe9a8">${g.skill}</span></div></div>`;
   }).join('');
   const syn = `<div class="item"><div class="ic" style="background:${save.syn.도원결의 ? '#1d6b45' : '#333'}">桃</div><div class="tx"><b>${save.syn.도원결의 ? '도원결의' : '???'}</b><br>${save.syn.도원결의 ? '관우·장비가 함께 서면 전 병사 공격 +30%' : '복숭아꽃 아래 맹세한 형제들이 모이면…'}</div></div>
     <div class="item"><div class="ic" style="background:#333">虎</div><div class="tx"><b>???</b> <small>(다음 단계)</small><br>다섯 호랑이 장수가 모이면…</div></div>`;
@@ -550,9 +579,9 @@ function duel(ci, boss) {
   const pm = g.mu, bm = st.bmu, acc = st.tellAcc || 0.7;
   let php = 100, bhp = 100, round = 0, bAct = null, busy = false, lastLine = '';
   const m = modal(`<div id="duel"><h2 style="text-align:center">一騎討 일기토</h2>
-    <div class="vs"><div class="fighter"><div class="face" style="background:${CLS[u.cls].color}">${g.hz}</div><b>${u.gen}</b> 무력 ${pm}<div class="hp"><i id="php" style="width:100%"></i></div></div>
+    <div class="vs"><div class="fighter">${faceBox(u.gen, 230, 190, CLS[u.cls].color, g.hz, 'margin:0 auto 8px')}<b>${u.gen}</b> 무력 ${pm}<div class="hp"><i id="php" style="width:100%"></i></div></div>
     <div class="mid">VS</div>
-    <div class="fighter"><div class="face" style="background:#5b2a86">黃</div><b>${st.boss}</b> 무력 ${bm}<div class="hp"><i id="bhp" style="width:100%"></i></div></div></div>
+    <div class="fighter">${faceBox(st.boss, 230, 190, '#5b2a86', '黃', 'margin:0 auto 8px')}<b>${st.boss}</b> 무력 ${bm}<div class="hp"><i id="bhp" style="width:100%"></i></div></div></div>
     <div class="log" id="log"></div>
     <div class="row" id="acts"><button class="btn red" data-a="atk">공격</button><button class="btn" data-a="def">방어</button><button class="btn gold" data-a="spc">필살</button></div>
     <p style="font-size:19px;color:#9fb4ff;margin:12px 0 0;text-align:center">공격은 필살을 끊고 · 필살은 방어를 깨고 · 방어는 공격을 받아친다</p></div>`, { top: 150, wide: true });
@@ -617,7 +646,7 @@ function result(win, gain) {
 }
 function recruit(st) {
   const n = st.recruit, g = GEN[n];
-  const m = modal(`<h2>등용</h2><div class="item" style="border:0"><div class="ic" style="background:#8a6d1f">${g.hz}</div><div class="tx"><b>${n}</b>${statsHtml(g)}</div></div>
+  const m = modal(`<h2>등용</h2><div class="item" style="border:0">${faceBox(n, 110, 110, '#8a6d1f', g.hz)}<div class="tx"><b>${n}</b>${statsHtml(g)}</div></div>
     <p><span class="who">${n}</span>: "${st.rline}"</p><p style="color:#ffe9a8">${g.skill}</p>
     <button class="btn gold" id="try">등용한다 (성공률 50%)</button><button class="btn ad" id="ad">광고 보고 등용 (성공률 80%)</button><button class="btn" id="no">그냥 보낸다</button>`, { top: 260 });
   const go = p => {
@@ -670,12 +699,19 @@ function drawUnit(u, x, y, ghost) {
   const w = 112, h = 92;
   ctx.fillStyle = '#000'; rr(-w / 2, -h / 2 + 5, w, h, 12); ctx.fill();
   ctx.fillStyle = rest ? '#555' : c.color; rr(-w / 2, -h / 2, w, h, 12); ctx.fill();
+  const face = u.tier === 4 && u.gen && hasFace(u.gen);
+  if (face) {
+    ctx.save(); rr(-w / 2, -h / 2, w, h, 12); ctx.clip(); drawFace(u.gen, -w / 2, -h / 2, w, h);
+    ctx.fillStyle = 'rgba(0,0,0,.6)'; ctx.fillRect(-w / 2, h / 2 - 28, w, 28);
+    if (rest) { ctx.fillStyle = 'rgba(40,40,40,.65)'; ctx.fillRect(-w / 2, -h / 2, w, h); }
+    ctx.restore();
+  }
   if (u.tier === 4) { ctx.strokeStyle = '#ffd54a'; ctx.lineWidth = 6; rr(-w / 2 + 3, -h / 2 + 3, w - 6, h - 6, 10); ctx.stroke(); }
   else { ctx.strokeStyle = 'rgba(255,255,255,.35)'; ctx.lineWidth = 3; rr(-w / 2 + 3, -h / 2 + 3, w - 6, h - 6, 10); ctx.stroke(); }
   if (u.tier === 4) {
     const g = u.gen ? GEN[u.gen] : null;
-    txt(g ? g.hz : c.hz, 0, -10, HZ(46), '#fff', 'center', 6);
-    txt(u.gen || '친위대', 0, 30, FT(22, 1), '#ffd54a', 'center', 5);
+    if (face) txt(u.gen, 0, h / 2 - 14, FT(20, 1), '#ffd54a', 'center', 4);
+    else { txt(g ? g.hz : c.hz, 0, -10, HZ(46), '#fff', 'center', 6); txt(u.gen || '친위대', 0, 30, FT(22, 1), '#ffd54a', 'center', 5); }
   } else {
     txt(c.hz, 0, -12, HZ(42), '#fff', 'center', 5);
     txt(c.name[u.tier - 1], 0, 22, FT(19, 1), '#fff', 'center', 4);
@@ -781,8 +817,8 @@ function drawBattle(dt) {
     if (f.k === 'card') {
       const g = GEN[f.gen]; ctx.globalAlpha = a;
       ctx.fillStyle = '#000'; ctx.fillRect(66, 196, 600, 300); ctx.fillStyle = '#10207a'; ctx.fillRect(60, 190, 600, 300); ctx.strokeStyle = '#fff'; ctx.lineWidth = 4; ctx.strokeRect(66, 196, 588, 288);
-      ctx.fillStyle = CLS[g.cls].color; ctx.fillRect(90, 220, 150, 150); ctx.strokeStyle = '#ffd54a'; ctx.lineWidth = 5; ctx.strokeRect(90, 220, 150, 150);
-      txt(g.hz, 165, 298, HZ(92), '#fff', 'center', 6);
+      if (hasFace(f.gen)) drawFace(f.gen, 90, 220, 150, 150); else { ctx.fillStyle = CLS[g.cls].color; ctx.fillRect(90, 220, 150, 150); txt(g.hz, 165, 298, HZ(92), '#fff', 'center', 6); }
+      ctx.strokeStyle = '#ffd54a'; ctx.lineWidth = 5; ctx.strokeRect(90, 220, 150, 150);
       txt(`${f.gen} 각성!`, 265, 240, FT(40, 1), '#ffd54a', 'left', 5);
       [['무력', g.mu], ['지력', g.ji], ['통솔', g.tong], ['매력', g.mae]].forEach(([k, v], j) => {
         const y = 290 + j * 26; txt(k, 265, y, FT(20, 1), '#7fe3ff', 'left', 0);
