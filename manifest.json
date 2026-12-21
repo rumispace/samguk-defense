@@ -3,7 +3,7 @@
   "short_name": "천하수성",
   "start_url": "./",
   "display": "fullscreen",
-  "orientation": "portrait",
+  "orientation": "landscape",
   "background_color": "#05081c",
   "theme_color": "#0d1640",
   "icons": [
