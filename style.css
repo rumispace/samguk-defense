@@ -1,0 +1,77 @@
+* { box-sizing: border-box; -webkit-tap-highlight-color: transparent; user-select: none; -webkit-user-select: none; }
+html, body { margin: 0; height: 100%; background: #05081c; overflow: hidden; touch-action: none; overscroll-behavior: none; }
+body { font-family: Galmuri11, 'Apple SD Gothic Neo', sans-serif; color: #fff; }
+#c { position: fixed; inset: 0; width: 100%; height: 100%; display: block; }
+
+/* 화면 위 글상자들은 모두 720×1280 논리 좌표에서 그리고, 통째로 확대·축소한다 */
+#ui { position: fixed; left: 0; top: 0; width: 720px; height: 1280px; transform-origin: 0 0; pointer-events: none; }
+#ui > * { pointer-events: auto; }
+
+/* 그 시절 파란 대화창 */
+.win { position: absolute; background: #10207a; border: 4px solid #fff; box-shadow: 0 0 0 4px #10207a, 0 0 0 8px #000, 0 12px 0 8px rgba(0,0,0,.35); padding: 22px 24px; font-size: 26px; line-height: 1.5; }
+.win h2 { margin: 0 0 12px; font-size: 34px; color: #ffd54a; font-weight: 700; }
+.win p { margin: 0 0 12px; }
+.win .who { color: #7fe3ff; font-weight: 700; }
+.dim { position: absolute; inset: 0; background: rgba(0, 0, 10, .62); }
+
+.btn { display: block; width: 100%; margin: 12px 0 0; padding: 16px 10px; font: 700 28px Galmuri11, sans-serif; color: #fff; background: #2a3fae; border: 3px solid #fff; box-shadow: 0 6px 0 #000; cursor: pointer; text-align: center; }
+.btn:active { transform: translateY(4px); box-shadow: 0 2px 0 #000; }
+.btn.gold { background: #b8860b; }
+.btn.red { background: #8e2a22; }
+.btn.ad { background: #1d6b45; }
+.btn.ad::before { content: '📺 '; }
+.btn.off { background: #3a3f55; color: #9aa; box-shadow: 0 6px 0 #000; }
+.btn.small { font-size: 22px; padding: 10px 8px; }
+.row { display: flex; gap: 12px; }
+.row > .btn { flex: 1; }
+
+/* 제목 화면 */
+#title { position: absolute; inset: 0; background: radial-gradient(ellipse at 50% 30%, #1b2d8a 0%, #0a1240 55%, #05081c 100%); text-align: center; }
+#title .hanja { margin-top: 150px; font: 700 120px 'Apple SD Gothic Neo', serif; color: #ffd54a; letter-spacing: 12px; text-shadow: 6px 6px 0 #6b0f0f, 10px 10px 0 #000; }
+#title .name { margin-top: 10px; font: 700 54px Galmuri11, sans-serif; letter-spacing: 14px; text-shadow: 4px 4px 0 #000; }
+#title .sub { margin-top: 18px; font-size: 26px; color: #9fb4ff; }
+#title .lords { display: flex; gap: 16px; justify-content: center; margin: 70px 40px 0; }
+.lord { width: 190px; padding: 18px 8px; background: #10207a; border: 4px solid #fff; box-shadow: 0 6px 0 #000; font-size: 24px; }
+.lord b { display: block; font-size: 64px; font-family: 'Apple SD Gothic Neo', serif; color: #ffd54a; }
+.lord.lock { opacity: .45; }
+.lord.sel { border-color: #ffd54a; background: #1d6b45; }
+#title .scen { margin: 34px 60px 0; font-size: 26px; color: #ffe9a8; }
+#title .go { width: 480px; margin: 36px auto 0; }
+#title .ver { position: absolute; bottom: 24px; width: 100%; font-size: 18px; color: #556; }
+
+/* 지도 화면 상단·하단 */
+#maptop { position: absolute; left: 0; right: 0; top: 0; height: 96px; display: flex; align-items: center; justify-content: space-between; padding: 0 22px; background: #0a1240; border-bottom: 4px solid #fff; font-size: 26px; }
+#maptop .gong { font-weight: 700; color: #ffd54a; font-size: 30px; }
+#mapbot { position: absolute; left: 0; right: 0; bottom: 0; padding: 0 22px 26px; display: flex; gap: 12px; }
+#mapbot .btn { flex: 1; font-size: 25px; padding: 18px 4px; }
+.badge { display: inline-block; min-width: 30px; padding: 0 8px; margin-left: 4px; background: #c62828; border-radius: 15px; font-size: 20px; }
+
+/* 군영·도감 목록 */
+.list { max-height: 820px; overflow-y: auto; touch-action: pan-y; -webkit-overflow-scrolling: touch; }
+.item { display: flex; align-items: center; gap: 14px; padding: 12px 0; border-bottom: 2px dashed #5468d4; font-size: 23px; }
+.item .ic { width: 70px; height: 70px; flex: none; display: flex; align-items: center; justify-content: center; font: 700 40px 'Apple SD Gothic Neo', serif; border: 3px solid #fff; }
+.item .tx { flex: 1; }
+.item .tx b { font-size: 26px; color: #ffd54a; }
+.item .btn { width: 150px; margin: 0; font-size: 22px; padding: 10px 4px; }
+.stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; margin-top: 4px; font-size: 20px; }
+.stats span { background: #0a1240; padding: 2px 6px; }
+.stats i { font-style: normal; color: #7fe3ff; }
+
+/* 일기토 */
+#duel .vs { display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 16px; }
+#duel .fighter { width: 45%; text-align: center; }
+#duel .face { height: 150px; display: flex; align-items: center; justify-content: center; font: 700 64px 'Apple SD Gothic Neo', serif; border: 4px solid #fff; margin-bottom: 8px; }
+#duel .hp { height: 22px; border: 3px solid #fff; background: #300; }
+#duel .hp i { display: block; height: 100%; background: #e53935; transition: width .4s; }
+#duel .mid { font: 700 56px Galmuri11, sans-serif; color: #ffd54a; margin-top: 50px; }
+#duel .log { min-height: 120px; background: #0a1240; padding: 12px 14px; font-size: 24px; }
+#duel .tell { color: #ffb3b3; }
+
+/* 광고 자리 */
+#adwall { position: absolute; inset: 0; background: #000; display: flex; flex-direction: column; align-items: center; justify-content: center; font-size: 34px; text-align: center; gap: 20px; }
+#adwall .n { font-size: 120px; color: #ffd54a; }
+
+/* 반짝 알림 */
+.toast { position: absolute; left: 60px; right: 60px; top: 300px; text-align: center; font: 700 44px Galmuri11, sans-serif; color: #ffd54a; text-shadow: 4px 4px 0 #000, -2px -2px 0 #000; pointer-events: none !important; animation: toast 2.2s forwards; }
+@keyframes toast { 0% { opacity: 0; transform: translateY(20px); } 12% { opacity: 1; transform: none; } 80% { opacity: 1; } 100% { opacity: 0; transform: translateY(-20px); } }
+.badge[hidden] { display: none; }
