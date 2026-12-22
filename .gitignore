@@ -1,3 +1,4 @@
 .claude/
 .DS_Store
 art_src/
+tools/td3/td3.js
