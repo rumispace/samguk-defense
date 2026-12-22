@@ -44,12 +44,13 @@ function sayOnce(id, k, s) { if (!G.said[id]) { G.said[id] = 1; cutin(k, s); } }
 function bark(t, s) { G.barks = (G.barks || []).filter(b => b.t !== t); G.barks.push({ t, s, at: G.t }); }
 
 // ───────── 장면 ─────────
-function startScene(sc, done, keep) { M = 'scene'; SC = { bg: sc.bg, mood: sc.mood, cast: sc.cast || [], lines: sc.lines, i: -1, at: UT, done, keep, card: null }; nextLine(); }
+function startScene(sc, done, keep) { M = 'scene'; SC = { bg: sc.bg, mood: sc.mood, title: sc.title || '', goal: sc.goal || '', cast: sc.cast || [], lines: sc.lines, i: -1, at: UT, done, keep, card: null }; nextLine(); }
 function nextLine() {
   while (true) {
     SC.i++; SC.at = UT; SC.card = null; const l = SC.lines[SC.i];
     if (!l) { const d = SC.done; SC = null; d(); return; }
-    if (Array.isArray(l) || l.choice) return;
+    if (Array.isArray(l)) { LOG.push([l[0], lineText(l)]); if (LOG.length > 60) LOG.shift(); return; }
+    if (l.choice) return;
     if (l.bg) SC.bg = l.bg; if (l.mood) SC.mood = l.mood; if (l.cast) SC.cast = l.cast; if (l.sfx) SFX(l.sfx);
     if (l.item) { if (!SV.items.includes(l.item)) SV.items.push(l.item); SC.card = { item: l.item }; SFX('ready'); return; }
     if (l.tip) { SC.card = { tip: typeof l.tip === 'function' ? l.tip() : l.tip }; return; }
@@ -62,7 +63,7 @@ function sceneTap() {
   if (Array.isArray(l) && (UT - SC.at) * 38 < lineText(l).length) { SC.at = UT - 99; return; }
   SFX('tap'); nextLine();
 }
-function chooseAt(j) { const l = SC.lines[SC.i]; if (!l || !l.choice) return; SV.flags[l.key] = l.choice[j][0]; save(); SFX('ready'); nextLine(); }
+function chooseAt(j) { const l = SC.lines[SC.i]; if (!l || !l.choice) return; LOG.push(['', `→ ${l.choice[j][1]}`]); SV.flags[l.key] = l.choice[j][0]; save(); SFX('ready'); nextLine(); }
 // 건너뛰기: 선택과 기념품은 건너뛰지 않는다
 function skipScene() { while (SC) { nextLine(); if (!SC) return; const l = SC.lines[SC.i]; if (l.choice || l.item || l.tip) return; } }
 function modeTap() { if (M === 'scene' && SC) sceneTap(); }
@@ -74,6 +75,7 @@ function wrap(s, px, w) {
 }
 const PAINT = {};
 function paintBG(kind) {
+  if (ART['scene_' + kind]) return ART['scene_' + kind];
   if (PAINT[kind]) return PAINT[kind];
   const c = document.createElement('canvas'); c.width = W; c.height = H; const g = c.getContext('2d');
   const sky = { road: ['#e8b878', '#f3ddb0'], ruin: ['#8a4a3c', '#d9966a'], peach: ['#bcd8e2', '#f8e6e2'], mount: ['#a8a690', '#e2d3aa'], castle: ['#aab8c4', '#e4e6e4'], camp: ['#141a30', '#33395a'], title: ['#d98a5a', '#f7dba8'] }[kind];
@@ -126,22 +128,47 @@ function itemIcon(k, x, y, s) {
 // 이야기 장면에서는 무기를 내려놓는다 (여포만 든다)
 function actor(x, y, s, o) { const L = LOOKS[o.look], w = L.weapon; if (o.look !== 'lubu') L.weapon = 'none'; if (o.look === 'solkid') L.sad = !SV.flags.gift; chibi(x, y, s, o); L.weapon = w; }
 function drawScene() {
-  ctx.drawImage(paintBG(SC.bg), 0, 0); if (SC.bg === 'camp') bonfire(540, 470);
+  ctx.drawImage(paintBG(SC.bg), 0, 0); if (SC.bg === 'camp') bonfire(540, 500);
   const l = SC.lines[SC.i], who = Array.isArray(l) ? l[0] : null;
-  SC.cast.forEach(([k, x, f], i) => { const on = who === k, s = (k === 'solkid' ? 1.15 : k === 'sol' ? 1.5 : k === 'lubu' ? 2.1 : 1.8) * (on ? 1.05 : 1); actor(x, 505 - (on ? Math.abs(Math.sin((UT - SC.at) * 7)) * 9 * Math.max(0, 1 - (UT - SC.at)) : 0), s, { look: k, face: f, anim: UT + i * 0.7, boss: k === 'lubu' }); });
+  SC.cast.forEach(([k, x, f], i) => { const on = who === k, s = (k === 'solkid' ? 1.65 : k === 'sol' ? 1.9 : k === 'lubu' ? 2.6 : 2.3) * (on ? 1.04 : 1); actor(x, 548 - (on ? Math.abs(Math.sin((UT - SC.at) * 7)) * 9 * Math.max(0, 1 - (UT - SC.at)) : 0), s, { look: k, face: f, anim: UT + i * 0.7, boss: k === 'lubu' }); });
   drawMood(SC.mood, UT);
+  if (AUTOP && !LOGV && !SC.keep && !l.choice && UT - SC.at > (SC.card ? 4 : lineText(l).length / 38 + 1.7)) { nextLine(); if (!SC) { BTNS = []; return; } }
+  if (LOGV) { drawLog(); return; }
+  if (!SC.card) sceneTop();
   if (SC.card) { drawCard(); return; }
   if (l.choice) {
     ctx.fillStyle = 'rgba(10,6,4,.45)'; ctx.fillRect(0, 0, W, H); textS(l.key === 'why' ? '무엇이라 답할까?' : '어떻게 할까?', W / 2, 200, 38, UI.goldL, 'center', 6, '#1a1008');
     l.choice.forEach(([, s], j) => { const y = 260 + j * 110; panel(W / 2 - 330, y, 660, 86, 18); text(s, W / 2, y + 44, 26, UI.cream); btn(W / 2 - 330, y, 660, 86, () => chooseAt(j)); });
     text('이 선택은 나중에 다시 돌아옵니다', W / 2, 508, 18, UI.dim, 'center', 4, '#1a1008'); return;
   }
-  const s = lineText(l), x0 = who ? 260 : 130, shown = s.slice(0, Math.floor((UT - SC.at) * 38));
-  panel(60, 536, 1160, 168, 20);
-  if (who) { portrait(who, 84, 552, 136, 136); textS(NAME[who], x0, 572, 27, UI.goldL, 'left'); }
-  let n = shown.length; wrap(s, 27, 1180 - x0).forEach((ln, j) => { if (n > 0) text(ln.slice(0, n), x0, (who ? 616 : 596) + j * 40, 27, who ? '#fff8e6' : '#e6d3a8', 'left'); n -= ln.length + 1; });
-  if (shown.length >= s.length) { ctx.globalAlpha = 0.6 + 0.4 * Math.sin(UT * 4); text('▼', 1190, 682, 20, UI.goldL); ctx.globalAlpha = 1; }
-  if (!SC.keep) { chip(1196, 34, '건너뛰기', UI.gold, 17); btn(1136, 8, 130, 54, skipScene); }
+  const s = lineText(l), x0 = who ? 312 : 190, shown = s.slice(0, Math.floor((UT - SC.at) * 38));
+  woodBox(146, 562, 988, 148);
+  if (who) { ribbon(262, 540, 60 + (NAME[who].length + (HANJA[who] ? 3.4 : 0)) * 25, 44, HANJA[who] ? `${NAME[who]} [${HANJA[who]}]` : NAME[who], 24, 34); portrait(who, 166, 548, 122, 122); }
+  let n = shown.length; wrap(s, 27, 1096 - x0).forEach((ln, j) => { if (n > 0) text(ln.slice(0, n), x0, (who ? 614 : 602) + j * 38, 27, who ? '#fff6df' : '#eed9a8', 'left', 3, '#2a1a0e'); n -= ln.length + 1; });
+  if (shown.length >= s.length) { ctx.globalAlpha = 0.65 + 0.35 * Math.sin(UT * 4); text('▶ 눌러서 계속', 1106, 688, 17, UI.goldL, 'right', 3, '#2a1a0e'); ctx.globalAlpha = 1; }
+}
+const HANJA = { liubei: '劉備', guanyu: '關羽', zhangfei: '張飛', zhaoyun: '趙雲', lubu: '呂布', teacher: '盧植', zhangbao: '張寶', bandit: '程遠志', merchant: '張世平' };
+function wood(y, h) { const g = ctx.createLinearGradient(0, y, 0, y + h); g.addColorStop(0, '#7a5233'); g.addColorStop(0.5, '#5f3d25'); g.addColorStop(1, '#4a2e1b'); return g; }
+function ribbon(x, y, w, h, s, px, tx = 24) {
+  ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x + w - h * 0.42, y); ctx.lineTo(x + w, y + h / 2); ctx.lineTo(x + w - h * 0.42, y + h); ctx.lineTo(x, y + h); ctx.closePath(); ctx.fillStyle = wood(y, h); ctx.fill(); ctx.lineWidth = 5; ctx.strokeStyle = '#3a2314'; ctx.stroke(); ctx.lineWidth = 2; ctx.strokeStyle = '#c99a5a'; ctx.stroke(); text(s, x + tx, y + h / 2 + 1, px, '#ffedc8', 'left', 4, '#2e1b0f');
+}
+function woodBox(x, y, w, h) {
+  rr(x, y + 5, w, h, 10); ctx.fillStyle = 'rgba(0,0,0,.35)'; ctx.fill(); rr(x, y, w, h, 10); ctx.fillStyle = wood(y, h); ctx.fill(); ctx.lineWidth = 6; ctx.strokeStyle = '#3a2314'; ctx.stroke(); ctx.lineWidth = 2.5; ctx.strokeStyle = '#c99a5a'; ctx.stroke();
+  rr(x + 12, y + 12, w - 24, h - 24, 6); ctx.fillStyle = 'rgba(38,22,12,.72)'; ctx.fill(); ctx.lineWidth = 1.5; ctx.strokeStyle = 'rgba(201,154,90,.6)'; ctx.stroke();
+  ctx.lineWidth = 3; ctx.strokeStyle = '#d9b071'; for (const [cx, cy, a, b] of [[x + 8, y + 8, 1, 1], [x + w - 8, y + 8, -1, 1], [x + 8, y + h - 8, 1, -1], [x + w - 8, y + h - 8, -1, -1]]) { ctx.beginPath(); ctx.moveTo(cx, cy + b * 30); ctx.lineTo(cx, cy); ctx.lineTo(cx + a * 30, cy); ctx.moveTo(cx + a * 8, cy + b * 22); ctx.lineTo(cx + a * 8, cy + b * 8); ctx.lineTo(cx + a * 22, cy + b * 8); ctx.stroke(); }
+}
+function woodBtn(x, y, w, h, s, fn, on) { rr(x, y, w, h, 9); ctx.fillStyle = on ? '#a8552e' : wood(y, h); ctx.fill(); ctx.lineWidth = 5; ctx.strokeStyle = '#3a2314'; ctx.stroke(); ctx.lineWidth = 2; ctx.strokeStyle = on ? '#ffe29a' : '#c99a5a'; ctx.stroke(); text(s, x + w / 2, y + h / 2 + 1, 20, '#ffedc8', 'center', 4, '#2e1b0f'); btn(x - 4, y - 4, w + 8, h + 8, fn); }
+let AUTOP = false, LOGV = false, LOG = [];
+function sceneTop() {
+  if (SC.keep) return;
+  ribbon(0, 20, 96 + SC.title.length * 25, 58, SC.title, 27, 92);
+  ctx.beginPath(); ctx.moveTo(18, 12); ctx.lineTo(80, 12); ctx.lineTo(80, 82); ctx.lineTo(49, 100); ctx.lineTo(18, 82); ctx.closePath(); ctx.fillStyle = '#a8402c'; ctx.fill(); ctx.lineWidth = 3; ctx.strokeStyle = '#e0b070'; ctx.stroke(); text('이야기', 49, 50, 18, '#ffedc8', 'center', 3, '#4a1408');
+  if (SC.goal) ribbon(0, 200, 66 + SC.goal.length * 19, 48, `목표 · ${SC.goal}`, 19, 18);
+  woodBtn(1006, 20, 100, 56, '건너뛰기', skipScene); woodBtn(1118, 20, 72, 56, '자동', () => { AUTOP = !AUTOP; SFX('tap'); }, AUTOP); woodBtn(1202, 20, 66, 56, '기록', () => { LOGV = true; SFX('tap'); });
+}
+function drawLog() {
+  BTNS = []; ctx.fillStyle = 'rgba(8,6,4,.6)'; ctx.fillRect(0, 0, W, H); btn(0, 0, W, H, () => { LOGV = false; }); woodBox(140, 50, 1000, 620); textS('지난 대사', W / 2, 96, 32, UI.goldL);
+  let y = 640; for (let i = LOG.length - 1; i >= 0 && y > 160; i--) { const [k, s] = LOG[i], ls = wrap(s, 20, 780); y -= ls.length * 28 + 12; if (y < 130) break; if (k) text(NAME[k], 270, y + 14, 19, UI.goldL, 'right'); ls.forEach((q, j) => text(q, 292, y + 14 + j * 28, 20, k ? '#fff6df' : '#cdb98c', 'left')); }
 }
 function drawCard() {
   const c = SC.card; ctx.fillStyle = 'rgba(10,6,4,.5)'; ctx.fillRect(0, 0, W, H); panel(W / 2 - 330, 210, 660, 270, 22);
@@ -197,10 +224,11 @@ function drawBox(close) {
 // ───────── 제목·끝·승리 ─────────
 let ASK = false, BOX = false;
 function drawTitle() {
-  ctx.drawImage(paintBG('title'), 0, 0);
-  [['zhangfei', 480], ['liubei', 640], ['guanyu', 800]].forEach(([k, x], i) => actor(x, 520, 1.9, { look: k, face: i === 2 ? -1 : 1, anim: UT + i })); drawMood('petal', UT);
-  textS('천하수성', W / 2, 120, 96, UI.goldL, 'center', 12, '#2a1606'); textS('제1장 도원의 맹세', W / 2, 206, 36, '#fff3d6', 'center', 7, '#2a1606');
-  text('짚신 장수가 처음으로 누군가를 지키기로 한 날의 이야기', W / 2, 252, 21, '#fff3d6', 'center', 5, '#2a1606');
+  const ra = !!ART.scene_road; if (ra) ctx.drawImage(ART.scene_road, -330, -110, 1610, 906); else ctx.drawImage(paintBG('title'), 0, 0);
+  [['zhangfei', 850], ['liubei', 640], ['guanyu', 430]].forEach(([k, x], i) => actor(x, 570, 2.5, { look: k, face: 1, anim: UT + i })); drawMood('petal', UT);
+  if (ra) { const g = ctx.createLinearGradient(0, 0, 0, 290); g.addColorStop(0, 'rgba(30,16,8,.72)'); g.addColorStop(1, 'rgba(30,16,8,0)'); ctx.fillStyle = g; ctx.fillRect(0, 0, W, 290); }
+  textS('천하수성', W / 2, 100, 96, UI.goldL, 'center', 12, '#2a1606'); textS('제1장 도원의 맹세', W / 2, 184, 36, '#fff3d6', 'center', 7, '#2a1606');
+  text('짚신 장수가 처음으로 누군가를 지키기로 한 날의 이야기', W / 2, 228, 21, '#fff3d6', 'center', 5, '#2a1606');
   if (ASK) { ctx.fillStyle = 'rgba(8,6,4,.55)'; ctx.fillRect(0, 0, W, H); panel(W / 2 - 280, 240, 560, 220, 20); text('지금까지의 이야기를 지우고', W / 2, 288, 24, UI.cream); text('처음부터 시작할까요?', W / 2, 322, 24, UI.cream);
     bigBtn(W / 2 - 240, 366, 220, 64, '그만두기', UI.grey, () => { ASK = false; }); bigBtn(W / 2 + 20, 366, 220, 64, '처음부터', UI.red, () => { ASK = false; SV = fresh(); enter(0); }); return; }
   if (SV.i > 0) { bigBtn(W / 2 - 290, 590, 330, 76, '이어서 하기', UI.red, () => { SFX('wave'); enter(SV.i); }); bigBtn(W / 2 + 60, 590, 230, 76, '처음부터', UI.grey, () => { ASK = true; }); }

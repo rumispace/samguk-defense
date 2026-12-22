@@ -1,7 +1,7 @@
 // ───────── 제1장 대본 ─────────  [말하는 사람, 말] · ''=해설 · F=지금까지의 선택
 const F = () => SV.flags;
 const SCENES = {
-  p1: { bg: 'road', mood: 'dusk', cast: [['elder', 430, 1], ['liubei', 700, -1]], lines: [
+  p1: { title: '제1화 마을 어귀', goal: '황건적의 습격을 막아라', bg: 'road', mood: 'dusk', cast: [['elder', 430, 1], ['liubei', 700, -1]], lines: [
     ['', '서기 184년. 머리에 누런 수건을 두른 사람들이 마을을 태우며 지나가던 해.'],
     ['', '탁현 누상촌에 짚신을 엮어 파는 스물여덟 살 사내가 있었다.'],
     ['elder', '유 총각, 오늘은 몇 켤레나 팔았나?'],
@@ -26,7 +26,7 @@ const SCENES = {
     ['guanyu', '지나가던 관우라 하오. 콩을 팔러 왔는데, 콩은 내일 팔아도 되니까.'],
     ['liubei', '셋이면 조금 낫겠지요. 같이 갑시다.'],
   ] },
-  a1: { bg: 'ruin', mood: 'dusk', cast: [['zhangfei', 330, 1], ['guanyu', 500, 1], ['liubei', 680, 1]], lines: [
+  a1: { title: '제1화 마을 어귀', goal: '', bg: 'ruin', mood: 'dusk', cast: [['zhangfei', 330, 1], ['guanyu', 500, 1], ['liubei', 680, 1]], lines: [
     ['', '마을은 지켰다. 어귀의 집 세 채만 빼고.'],
     ['zhangfei', '이겼는데 왜 기분이 이 모양이지.'],
     { cast: [['zhangfei', 260, 1], ['guanyu', 400, 1], ['liubei', 660, 1], ['solkid', 860, -1]] },
@@ -43,7 +43,7 @@ const SCENES = {
     ['liubei', '그래. 천천히 갚아라.'],
     { item: 'gift' },
   ] },
-  peach: { bg: 'peach', mood: 'petal', cast: [['zhangfei', 380, 1], ['liubei', 640, 1], ['guanyu', 900, -1]], lines: [
+  peach: { title: '도원의 맹세', goal: '', bg: 'peach', mood: 'petal', cast: [['zhangfei', 380, 1], ['liubei', 640, 1], ['guanyu', 900, -1]], lines: [
     ['zhangfei', '우리 집 뒤뜰이오. 복숭아꽃은 요 며칠이 제일 좋지.'],
     ['guanyu', '나는 고향에서 사람을 해치고 다섯 해를 떠돈 몸이오. 같이 있으면 폐가 될 거요.'],
     ['liubei', '아까 저보다 먼저 앞에 서셨잖습니까. 저는 그것만 봤습니다.'],
@@ -57,7 +57,7 @@ const SCENES = {
     { item: 'peach' },
     { tip: '유비·관우·장비를 가까이 세우면 분홍 줄이 이어집니다. 결의가 이어진 형제는 25% 더 강해집니다.' },
   ] },
-  b2: { bg: 'road', mood: 'none', cast: [['merchant', 860, -1], ['liubei', 620, 1], ['guanyu', 440, 1], ['zhangfei', 260, 1]], lines: [
+  b2: { title: '제2화 대흥산', goal: '대흥산의 정원지를 꺾어라', bg: 'road', mood: 'none', cast: [['merchant', 860, -1], ['liubei', 620, 1], ['guanyu', 440, 1], ['zhangfei', 260, 1]], lines: [
     ['', '의병이라고 모였지만 손에 든 것은 곡괭이와 몽둥이였다.'],
     ['merchant', '유비라는 분을 찾습니다. 말을 파는 장세평이라 합니다.'],
     ['merchant', '좋은 쇠 천 근과 말 쉰 필을 가져왔습니다. 받아 주시지요.'],
@@ -72,7 +72,7 @@ const SCENES = {
     ['zhangfei', '백 배면 한 사람이 백 명씩! 셈이 딱 맞네!'],
     { tip: '적을 쓰러뜨리면 필살기가 차오릅니다. 가득 찬 관우와 장비를 눌러 보세요. 의용병은 군자금으로 부릅니다.' },
   ] },
-  a2: { bg: 'mount', mood: 'dusk', cast: [['grunt', 880, -1], ['grunt', 990, -1], ['liubei', 620, 1], ['guanyu', 420, 1], ['zhangfei', 250, 1]], lines: [
+  a2: { title: '제2화 대흥산', goal: '', bg: 'mount', mood: 'dusk', cast: [['grunt', 880, -1], ['grunt', 990, -1], ['liubei', 620, 1], ['guanyu', 420, 1], ['zhangfei', 250, 1]], lines: [
     ['', '정원지가 쓰러지자 누런 수건들이 창을 버리고 무릎을 꿇었다.'],
     ['grunt', '살려 주시오. 삼 년 가뭄에 밭을 잃고, 밥을 준다기에 따라나섰소.'],
     ['zhangfei', '밥 때문에 남의 집을 태워?'],
@@ -84,7 +84,7 @@ const SCENES = {
     ['guanyu', () => F().spare === 'yes' ? '몇은 가지 않고 서 있습니다. 갈 밭이 없는 모양입니다.' : '한 사람이 울더군요. 우리 마을 사람과 같은 말씨였습니다.'],
     { tip: () => F().spare === 'yes' ? '돌려보낸 사람들이 의용병으로 돌아왔습니다. 의용병을 한 명 더 세울 수 있습니다.' : '상금을 받았습니다. 앞으로 전투를 시작할 때 군자금이 50 많아집니다.' },
   ] },
-  b3: { bg: 'road', mood: 'night', cast: [['liubei', 560, 1], ['guanyu', 400, 1], ['zhangfei', 250, 1]], lines: [
+  b3: { title: '제3화 뽕나무 언덕의 밤', goal: '누상촌을 구하라', bg: 'road', mood: 'night', cast: [['liubei', 560, 1], ['guanyu', 400, 1], ['zhangfei', 250, 1]], lines: [
     ['', '두 해가 지났다. 셋은 싸움터를 옮겨 다녔고, 짚신은 한 켤레도 엮지 못했다.'],
     ['', '어느 밤, 누상촌 쪽 하늘이 붉었다.'],
     ['zhangfei', '형님, 저긴 우리 동네요!'],
@@ -98,7 +98,7 @@ const SCENES = {
     ['guanyu', '……눈이 형님을 닮았습니다. 말려도 안 갈 겁니다.'],
     { tip: '솔이가 동료가 되었습니다. 언덕에 세우면 활이 더 멀리 나갑니다. 도사를 가장 잘 잡습니다.' },
   ] },
-  a3: { bg: 'ruin', mood: 'night', cast: [['sol', 420, 1], ['liubei', 600, 1], ['elder', 800, -1]], lines: [
+  a3: { title: '제3화 뽕나무 언덕의 밤', goal: '', bg: 'ruin', mood: 'night', cast: [['sol', 420, 1], ['liubei', 600, 1], ['elder', 800, -1]], lines: [
     ['', '새벽까지 울리던 종소리가 멎어 있었다.'],
     ['sol', '어르신! 다 끝났어요. 마을 지켰어요!'],
     ['elder', '유 총각 왔나. ……키가 좀 컸구먼.'],
@@ -112,7 +112,7 @@ const SCENES = {
     ['liubei', '솔이야. 이 이름들, 같이 외우자.'],
     { item: 'ledger' },
   ] },
-  b4: { bg: 'mount', mood: 'rain', cast: [['liubei', 480, 1], ['guanyu', 320, 1], ['teacher', 860, -1]], lines: [
+  b4: { title: '제4화 검은 하늘', goal: '장보의 술법을 깨라', bg: 'mount', mood: 'rain', cast: [['liubei', 480, 1], ['guanyu', 320, 1], ['teacher', 860, -1]], lines: [
     ['', '가는 길에 죄수를 실은 수레를 만났다. 갇힌 사람은 유비의 옛 스승 노식이었다.'],
     ['liubei', '스승님! 황건을 다 이기신 분이 어째서…….'],
     ['teacher', '뇌물을 달라기에 없다고 했다. 그랬더니 죄인이 되더구나.'],
@@ -126,7 +126,7 @@ const SCENES = {
     ['guanyu', '종이라면 탈 테지.'],
     { tip: '종이 병사는 불에 약합니다. 「화계」를 길 위에 내려 보세요. 솔이가 필살기를 익혔습니다.' },
   ] },
-  a4: { bg: 'castle', mood: 'none', cast: [['officer', 880, -1], ['liubei', 640, 1], ['guanyu', 460, 1], ['zhangfei', 280, 1]], lines: [
+  a4: { title: '제4화 검은 하늘', goal: '', bg: 'castle', mood: 'none', cast: [['officer', 880, -1], ['liubei', 640, 1], ['guanyu', 460, 1], ['zhangfei', 280, 1]], lines: [
     ['', '장보를 꺾었다. 상을 준다기에 스무 날을 기다렸다.'],
     ['officer', '전에는 뭘 했나?'],
     ['liubei', '짚신을 엮어 팔았습니다.'],
@@ -138,7 +138,7 @@ const SCENES = {
     ['sol', '빈 성이면, 갈 데 없는 사람들이 살면 되겠네요.'],
     ['liubei', '……그래. 그거 좋구나.'],
   ] },
-  b5: { bg: 'castle', mood: 'snow', cast: [['sol', 780, 1], ['liubei', 600, 1], ['guanyu', 420, 1], ['zhangfei', 260, 1]], lines: [
+  b5: { title: '제5화 빈 성의 첫눈', goal: '맨발의 백성을 지켜라', bg: 'castle', mood: 'snow', cast: [['sol', 780, 1], ['liubei', 600, 1], ['guanyu', 420, 1], ['zhangfei', 260, 1]], lines: [
     ['', '첫눈이 내렸다. 빈 성에는 어느새 오백 명이 살고 있었다. 절반은 맨발이었다.'],
     ['sol', '아저씨. 저기요. 눈 위에 붉은 말이 있어요.'],
     ['guanyu', '……붉은 말에 방천화극.'],
@@ -150,7 +150,7 @@ const SCENES = {
     ['zhangfei', '그럼 됐네. 복숭아나무 밑에서 다 말해 놨잖소.'],
     { tip: '여포는 상성이 없습니다. 삼형제를 가까이 세우고 필살기를 아껴 두세요.' },
   ] },
-  a5: { bg: 'castle', mood: 'snow', cast: [['lubu', 900, -1], ['liubei', 560, 1]], lines: [
+  a5: { title: '제5화 빈 성의 첫눈', goal: '', bg: 'castle', mood: 'snow', cast: [['lubu', 900, -1], ['liubei', 560, 1]], lines: [
     ['lubu', '셋이서, 아니 다섯이서 나를 막았군. 네 이름이 뭐냐.'],
     ['liubei', '유비. 짚신 장수요.'],
     ['lubu', '짚신 장수라. ……기억해 두지.'],

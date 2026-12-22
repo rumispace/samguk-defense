@@ -154,7 +154,7 @@ rep("  text(`필살기 ${g.sk}`, px + 18, py + 118, 15, UI.goldL, 'left');\n  rr
 rep("12, 6); ctx.fillStyle = full ? '#ffd84d' : '#d98b2b'; ctx.fill();\n  if (full) text('장수를","12, 6); ctx.fillStyle = full ? '#ffd84d' : '#d98b2b'; ctx.fill(); }\n  if (full) text('장수를")
 rep("(GENS[t.k].cd * Math.pow(0.92, t.lv - 1)).toFixed(2)","cdOf(t).toFixed(2)")
 # 카드
-rep("const CW = 100, CH = 140, CGAP = 6, CPW = GEN_KEYS.length * CW + (GEN_KEYS.length - 1) * CGAP + 16, CPX = W - CPW - 8, CPY = H - CH - 16;","const CW = 100, CH = 140, CGAP = 6, CPY = H - CH - 16; let CPW = 0, CPX = 0;\nfunction layoutCards() { CPW = GEN_KEYS.length * CW + (GEN_KEYS.length - 1) * CGAP + 16; CPX = W - CPW - 8; }\nconst faceKey = k => k === 'liubei' ? 'lord_liubei' : `card_${k}`;")
+rep("const CW = 100, CH = 140, CGAP = 6, CPW = GEN_KEYS.length * CW + (GEN_KEYS.length - 1) * CGAP + 16, CPX = W - CPW - 8, CPY = H - CH - 16;","const CW = 100, CH = 140, CGAP = 6, CPY = H - CH - 16; let CPW = 0, CPX = 0;\nfunction layoutCards() { CPW = GEN_KEYS.length * CW + (GEN_KEYS.length - 1) * CGAP + 16; CPX = W - CPW - 8; }\nconst faceKey = k => k === 'liubei' && !ART.card_liubei ? 'lord_liubei' : `card_${k}`;")
 rep("out = towerOf(k), ok = !out","out = outOf(k), ok = !out"); rep("art = ART[`card_${k}`]","art = ART[faceKey(k)]"); rep("face(`card_${k}`, k, x, y, CW, 80, g.col);","face(faceKey(k), k, x, y, CW, 80, g.col);")
 rep("else { coin(x + CW - 14 - cw, y + 90, 7);","else if (!g.cost) text('동료', x + CW - 7, y + 90, 13, '#9fd08a', 'right'); else { coin(x + CW - 14 - cw, y + 90, 7);")
 rep("text('출전 중', x + CW / 2, y + 41, 14, '#fff'); }","text('출전 중', x + CW / 2, y + 41, 14, '#fff'); }\n    if (k === 'militia') { circle(x + CW - 18, y + 18, 13, '#3a2a18', 2); text(`${countOf(k)}/${capOf(k)}`, x + CW - 18, y + 19, 12, UI.goldL); }")
@@ -182,6 +182,26 @@ rep("newGame('title');\n","newGame('build', 0); M = 'title';\n")
 block("window.TD = {","requestAnimationFrame(frame);\n})();","""window.TD = { get G() { return G; }, get SV() { return SV; }, get M() { return M; }, set M(v) { M = v; }, get PADS() { return PADS; }, get PADT() { return PADT; }, get LEN() { return LEN; }, get CUR() { return CUR; }, get SC() { return SC; }, get KEYS() { return GEN_KEYS; },
   STAGES, FLOW, SCENES, enter, advance, sceneTap, chooseAt, move, waveDef, towerOf, countOf, capOf, outOf, castAt: posAt, update, place, ult, castSkill, ULT, SKILLS, ULTMUL, UPG, EN, GENS, spawn, newGame, startWave, upgrade, upCost, MAXLV, sell, towerAt, setSV: v => { SV = v; } };
 """)
-open(R+'/td3/index.html','w',encoding='utf-8').write(s); print('조립 완료',len(s))
-import re
+
+# ── 받은 그림 넣기 (없는 그림은 코드 그림으로) ──
+import json,re,base64
+G3=os.environ.get('ART3',R+'/art_src/td3')+'/gen'; got={}
+if os.path.isdir(G3):
+    for fn in sorted(os.listdir(G3)):
+        if fn.endswith('.webp'): got[fn[:-5]]='data:image/webp;base64,'+base64.b64encode(open(G3+'/'+fn,'rb').read()).decode()
+meta=json.load(open(G3+'/meta.json')) if os.path.exists(G3+'/meta.json') else {}
+m=re.search(r'const ART_SRC = (\{.*?\});',s); src=json.loads(m.group(1)); [src.pop(k,None) for k in('card_huangzhong','card_zhuge')]; src.update(got)
+s=s[:m.start()]+'const ART_SRC = '+json.dumps(src,separators=(',',':'))+';\nconst ART_K = '+json.dumps(meta)+';'+s[m.end():]
+rep("if (k === 'bg_map') BG = null; };","if (k.startsWith('map_')) BG = null; for (const q in EICON) delete EICON[q]; };")
+rep("  if (ART.bg_map) { g.drawImage(ART.bg_map, 0, 0, W, H); return; }","  { const ma = ART['map_' + CUR.mapKey]; if (ma) { g.drawImage(ma, 0, 0, W, H); return; } }")
+rep("  const w = im.width * h / im.height;\n","  h *= ART_K[key] || 1; const w = im.width * h / im.height;\n")
+rep("const ENART = { grunt: 'enemy_grunt', runner: 'enemy_rider', shield: 'enemy_shield', lubu: 'boss_lubu' };","const ENART = { grunt: 'enemy_grunt', runner: 'enemy_rider', shield: 'enemy_shield', archer: 'enemy_archer', taoist: 'enemy_taoist', paper: 'enemy_paper', bandit: 'boss_bandit', zhangbao: 'boss_zhangbao', lubu: 'boss_lubu' };")
+rep("const ENH = { grunt: 62, runner: 82, shield: 66, lubu: 150 };","const ENH = { grunt: 66, runner: 86, shield: 70, archer: 66, taoist: 72, paper: 62, bandit: 118, zhangbao: 122, lubu: 150 };")
+rep("  const key = `hero_${t.k}_${t.act > 0.3 ? 1 : 0}`, grow","  const k1 = `hero_${t.k}_1`, one = !ART[k1], key = t.act > 0.3 && !one ? k1 : `hero_${t.k}_0`, grow")
+rep("shadow(t.x, t.y, 24); sprite(key, t.x, t.y + 2, h, t.face); top","shadow(t.x, t.y, 26); if (one && t.act > 0) { const q = Math.sin(t.act * Math.PI); ctx.save(); ctx.translate(t.x + t.face * q * 12, t.y + 2); ctx.rotate(t.face * q * 0.24); ctx.translate(-t.x, -t.y - 2); sprite(key, t.x, t.y + 2, h, t.face); ctx.restore(); } else sprite(key, t.x, t.y + 2, h, t.face); top")
+rep("const h = (100 + 4 * (t.lv - 1)) * grow *","const h = (114 + 4 * (t.lv - 1)) * grow * (HSCALE[t.k] || 1) *")
+rep("function actor(x, y, s, o) {","function actor(x, y, s, o) { const ak = ENART[o.look] ? ENART[o.look] + '_0' : `hero_${o.look}_0`; if (ART[ak]) { shadow(x, y, 26 * s / 1.6); sprite(ak, x, y + Math.sin(o.anim * 2.4) * 1.2, 108 * s, o.face); return; } s *= 0.92;")
+rep("    if (type === 'runner') { pony(","    const ia = ART[ENART[type] + '_0']; if (ia) { const ih = type === 'runner' || type === 'lubu' ? 118 : 150; ctx.drawImage(ia, 48 - ia.width * ih / ia.height / 2, 6, ia.width * ih / ia.height, ih); }\n    else if (type === 'runner') { pony(")
+rep("function drawCastleFx() {\n  for (const [fx, fy] of","function drawCastleFx() {\n  if (!ART['map_' + CUR.mapKey]) for (const [fx, fy] of")
+OUT=os.environ.get('OUT3',R+'/td3/index.html'); open(OUT,'w',encoding='utf-8').write(s); print('조립 완료',len(s)//1024,'KB · 받은 그림',len(got))
 open(H+'/td3.js','w',encoding='utf-8').write(re.findall(r'<script>(.*?)</script>',s,re.S)[-1])
