@@ -6,6 +6,7 @@ cd "$(dirname "$0")"
 # 유비야 장가가자: 게임에 필요한 파일만 yubi/ 에 모아 올린다 (작업 파일이 있는 love/ 는 올리지 않는다)
 mkdir -p yubi/bgm yubi/op
 cp love/index_web.html yubi/index.html; cp love/voice.js yubi/voice.js
+cp love/app/* yubi/
 for f in $(grep -oE '"(bgm|op)/[^"?]+' love/index_web.html | tr -d '"' | sort -u); do ffmpeg -v error -y -i "love/$f" -map_metadata -1 -c copy "yubi/$f"; done
 date +'{"v":"%Y%m%d%H%M%S"}' > version.json
 git add -A
