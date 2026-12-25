@@ -3,10 +3,15 @@
 # 배포 번호를 올려 두면 휴대폰은 다음에 열 때 자동으로 새 버전을 받는다.
 #   bash deploy.sh "바꾼 내용 한 줄"
 cd "$(dirname "$0")"
+# 유비야 장가가자: 게임에 필요한 파일만 yubi/ 에 모아 올린다 (작업 파일이 있는 love/ 는 올리지 않는다)
+mkdir -p yubi/bgm yubi/op
+cp love/index_web.html yubi/index.html; cp love/voice.js yubi/voice.js
+for f in $(grep -oE '"(bgm|op)/[^"?]+' love/index_web.html | tr -d '"' | sort -u); do ffmpeg -v error -y -i "love/$f" -map_metadata -1 -c copy "yubi/$f"; done
 date +'{"v":"%Y%m%d%H%M%S"}' > version.json
 git add -A
 git commit -q -m "${1:-게임 업데이트}" || true
 git push -q origin main || { echo "  올리기 실패: gh auth status 를 확인하세요"; exit 1; }
 echo ""
 echo "  올렸어요: https://rumispace.github.io/samguk-defense/"
+echo "  유비야 장가가자: https://rumispace.github.io/samguk-defense/yubi/"
 echo "  (1~2분 뒤 반영돼요)"

@@ -2,3 +2,9 @@
 .DS_Store
 art_src/
 tools/td3/td3.js
+voice_tool/
+love/
+char2d/
+char3d/
+lab/
+tools/lab/
