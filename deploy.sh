@@ -12,7 +12,7 @@ for f in $(grep -oE '"(bgm|op)/[^"?]+' love/index_web.html | tr -d '"' | sort -u
 mkdir -p attack/bgm
 cp musou/index.html attack/index.html; cp musou/app/* attack/
 rm -f attack/bgm/*.mp3; cp musou/bgm/*.mp3 attack/bgm/ 2>/dev/null
-# 장비야, 뒤에!: 조립된 게임 하나와 아이콘만 jangbi/ 에 모아 올린다. 음악은 attack/bgm 을 같이 쓴다 (작업 파일은 duel/)
+# 좌파우파 삼국지: 조립된 게임 하나와 아이콘만 jangbi/ 에 모아 올린다. 음악은 attack/bgm 을 같이 쓴다 (작업 파일은 duel/)
 mkdir -p jangbi; cp duel/index.html jangbi/index.html; cp duel/app/* jangbi/
 date +'{"v":"%Y%m%d%H%M%S"}' > version.json
 git add -A
@@ -22,5 +22,5 @@ echo ""
 echo "  올렸어요: https://rumispace.github.io/samguk-defense/"
 echo "  유비야 장가가자: https://rumispace.github.io/samguk-defense/yubi/"
 echo "  액션쾌감! 삼국어택!: https://rumispace.github.io/samguk-defense/attack/"
-echo "  장비야, 뒤에!: https://rumispace.github.io/samguk-defense/jangbi/"
+echo "  좌파우파 삼국지: https://rumispace.github.io/samguk-defense/jangbi/"
 echo "  (1~2분 뒤 반영돼요)"
